@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Central de Atendimento CAIC</title>
+    <style>
+        :root {
+            --primary: #003087;
+            --accent: #00A651;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f6f9;
+            color: #333;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        #sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 270px;
+            height: 100vh;
+            background: #f8f9fa;
+            box-shadow: 3px 0 15px rgba(0,0,0,0.12);
+            padding: 20px 0;
+            transition: all 0.4s;
+            z-index: 1000;
+        }
+        #sidebar.hidden { left: -290px; }
+
+        .sidebar-header {
+            padding: 0 20px 25px;
+            border-bottom: 1px solid #ddd;
+        }
+        .logo { font-size: 1.75rem; font-weight: bold; color: var(--primary); }
+
+        .menu-btn {
+            display: block;
+            width: 100%;
+            padding: 14px 20px;
+            margin: 8px 0;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            text-align: left;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .menu-btn:hover {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        .toggle-sidebar {
+            position: fixed;
+            left: 20px;
+            top: 20px;
+            width: 48px;
+            height: 48px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 26px;
+            cursor: pointer;
+            z-index: 1100;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+        }
+
+        /* Main Content */
+        #main-content {
+            margin-left: 270px;
+            padding: 20px;
+            transition: all 0.4s;
+            min-height: 100vh;
+        }
+        #main-content.full { margin-left: 0; }
+
+        header {
+            background: var(--primary);
+            color: white;
+            padding: 1rem 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .welcome {
+            background: white;
+            border-radius: 14px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .profile-pic {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 5px solid var(--accent);
+            object-fit: cover;
+            cursor: pointer;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+        }
+        .request-card {
+            background: white;
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .status {
+            padding: 6px 18px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+        .status-recebido { background: #e3f2fd; color: #1565c0; }
+        .status-analise { background: #fff3e0; color: #ef6c00; }
+        .status-respondido { background: #e8f5e9; color: #2e7d32; }
+
+        .fab {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 68px;
+            height: 68px;
+            background: var(--accent);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            box-shadow: 0 8px 25px rgba(0, 166, 81, 0.4);
+            z-index: 999;
+            cursor: pointer;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.75);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 520px;
+            padding: 30px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        th, td { padding: 14px 18px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: var(--primary); color: white; }
+
+        .toast {
+            position: fixed;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 16px 28px;
+            border-radius: 10px;
+            z-index: 10000;
+            opacity: 0;
+            transition: all 0.4s;
+        }
+
+        footer {
+            text-align: center;
+            padding: 25px;
+            color: #666;
+            margin-top: 40px;
+        }
+    </style>
+</head>
+<body>
+
+    <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
+
+    <!-- Sidebar -->
+    <div id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">CAIC</div>
+            <p style="color:#666;">Central de Atendimento</p>
+        </div>
+
+        <button class="menu-btn" onclick="novaSolicitacao('Sugestão')">📝 Dar Sugestão</button>
+        <button class="menu-btn" onclick="novaSolicitacao('Dúvida')">❓ Tirar Dúvida</button>
+        <button class="menu-btn" onclick="novaSolicitacao('Crítica Construtiva')">⚠️ Fazer Crítica</button>
+        <button class="menu-btn" onclick="novaSolicitacao('Sugestão de Evento')">🎉 Sugerir Evento</button>
+        <button class="menu-btn" onclick="novaSolicitacao('Reportagem de Aluno')">📰 Enviar Reportagem</button>
+
+        <div style="margin-top:40px; padding:0 20px;">
+            <small style="color:#777;">Criado por Jefferson Edgar Oliveira da Silva – 1º B</small>
+        </div>
+    </div>
+
+    <!-- Conteúdo Principal -->
+    <div id="main-content">
+        <header>
+            <h1>Central de Atendimento CAIC</h1>
+            <div>
+                <span id="user-name-header" style="font-weight:600;"></span>
+                <button onclick="logout()" style="background:none;border:none;color:white;margin-left:15px;cursor:pointer;">Sair</button>
+            </div>
+        </header>
+
+        <div id="dashboard-section">
+            <div class="welcome" id="welcome-banner"></div>
+            <div class="card-grid" id="ultimas-solicitacoes"></div>
+        </div>
+
+        <div id="solicitacoes-section" style="display:none;">
+            <h2 style="margin:20px 0 15px; color:var(--primary);">Minhas Solicitações</h2>
+            <table>
+                <thead><tr><th>Título</th><th>Categoria</th><th>Status</th><th>Data</th></tr></thead>
+                <tbody id="tbody-solicitacoes"></tbody>
+            </table>
+        </div>
+
+        <!-- Painel apenas para Administradores -->
+        <div id="admin-panel" style="display:none;">
+            <h2 style="margin:20px 0 15px; color:var(--primary);">Painel Administrativo</h2>
+            
+            <button onclick="promoverNovoAdmin()" style="margin-bottom:15px; padding:10px 20px; background:var(--accent); color:white; border:none; border-radius:8px; cursor:pointer;">
+                ➕ Promover Novo Administrador
+            </button>
+
+            <table>
+                <thead><tr><th>Aluno</th><th>Título</th><th>Categoria</th><th>Status</th><th>Ação</th></tr></thead>
+                <tbody id="admin-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="fab" onclick="novaSolicitacao()" id="fab">+</div>
+
+    <!-- Modal Nova Solicitação -->
+    <div class="modal" id="modal-nova">
+        <div class="modal-content">
+            <h2 id="modal-titulo-header">Nova Solicitação</h2>
+            
+            <div class="input-group">
+                <label>Título</label>
+                <input type="text" id="modal-titulo">
+            </div>
+
+            <div id="campos-sugestao" style="display:none;">
+                <div class="input-group">
+                    <label>Nome Completo</label>
+                    <input type="text" id="modal-nome">
+                </div>
+                <div class="input-group">
+                    <label>Série / Turma</label>
+                    <input type="text" id="modal-serie" placeholder="Ex: 1º Ano B">
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>Descrição</label>
+                <textarea id="modal-descricao" rows="6" style="width:100%; padding:12px; border:2px solid #ddd; border-radius:8px;"></textarea>
+            </div>
+
+            <div style="display:flex; gap:15px; margin-top:25px;">
+                <button onclick="fecharModal()" style="flex:1; padding:14px; background:#ccc; border:none; border-radius:8px;">Cancelar</button>
+                <button onclick="enviarSolicitacao()" style="flex:2; padding:14px; background:var(--accent); color:white; border:none; border-radius:8px;">Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        let usuarioLogado = null;
+        let solicitacoes = [];
+        let admins = ["edgarjefferson611@gmail.com"]; // Admins registrados
+
+        function toggleSidebar() {
+            document.getElementById("sidebar").classList.toggle("hidden");
+            document.getElementById("main-content").classList.toggle("full");
+        }
+
+        function carregarDados() {
+            solicitacoes = JSON.parse(localStorage.getItem("solicitacoesCAIC")) || [];
+        }
+
+        function salvarDados() {
+            localStorage.setItem("solicitacoesCAIC", JSON.stringify(solicitacoes));
+        }
+
+        function fazerLogin() {
+            const emailInput = prompt("Digite seu e-mail escolar ou pessoal:");
+            if (!emailInput) return;
+
+            const email = emailInput.trim().toLowerCase();
+
+            if (email === "edgarjefferson611@gmail.com") {
+                const senha = prompt("Digite a senha de administrador:");
+                if (senha !== "admin123") {
+                    return alert("Senha de administrador incorreta!");
+                }
+                usuarioLogado = { email, nome: "Administrador CAIC", tipo: "admin" };
+            } else {
+                usuarioLogado = { 
+                    email, 
+                    nome: email.split('@')[0].replace('.', ' ').replace(/\b\w/g, l => l.toUpperCase()), 
+                    tipo: "aluno" 
+                };
+            }
+
+            localStorage.setItem("usuarioCAIC", JSON.stringify(usuarioLogado));
+            document.getElementById("main-content").style.display = "block";
+            carregarDados();
+            montarInterface();
+            showToast("Bem-vindo à Central de Atendimento CAIC!", "success");
+        }
+
+        function montarInterface() {
+            document.getElementById("user-name-header").textContent = usuarioLogado.nome;
+
+            if (usuarioLogado.tipo === "aluno") {
+                document.getElementById("fab").style.display = "flex";
+                document.getElementById("admin-panel").style.display = "none";
+                carregarDashboardAluno();
+            } else {
+                document.getElementById("fab").style.display = "none";
+                document.getElementById("admin-panel").style.display = "block";
+                carregarDashboardAdmin();
+            }
+        }
+
+        function carregarDashboardAluno() {
+            const welcome = document.getElementById("welcome-banner");
+            welcome.innerHTML = `
+                <img src="https://picsum.photos/id/64/200/200" class="profile-pic">
+                <div>
+                    <h2>Bem-vindo, ${usuarioLogado.nome}!</h2>
+                    <p>Central de Atendimento - CAIC</p>
+                </div>
+            `;
+            renderizarSolicitacoes("ultimas-solicitacoes", solicitacoes.filter(s => s.email === usuarioLogado.email));
+        }
+
+        function carregarDashboardAdmin() {
+            document.getElementById("welcome-banner").innerHTML = `<h2>Painel Administrativo</h2>`;
+            renderizarTabelaAdmin();
+        }
+
+        function renderizarSolicitacoes(containerId, lista) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = "";
+            lista.forEach(s => {
+                const card = document.createElement("div");
+                card.className = "request-card";
+                card.innerHTML = `
+                    <h3>${s.titulo}</h3>
+                    <p style="color:#666;">${s.categoria}</p>
+                    <span class="status status-${s.status}">${s.status.toUpperCase()}</span>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderizarTabelaAdmin() {
+            const tbody = document.getElementById("admin-tbody");
+            tbody.innerHTML = "";
+            solicitacoes.forEach((s, i) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td>${s.nome || s.email}</td>
+                    <td>${s.titulo}</td>
+                    <td>${s.categoria}</td>
+                    <td><span class="status status-${s.status}">${s.status}</span></td>
+                    <td><button onclick="alterarStatus(${i})">Alterar Status</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function promoverNovoAdmin() {
+            const novoEmail = prompt("Digite o e-mail que deseja promover a Administrador:");
+            if (novoEmail && novoEmail.trim() !== "") {
+                const emailLimpo = novoEmail.trim().toLowerCase();
+                if (!admins.includes(emailLimpo)) {
+                    admins.push(emailLimpo);
+                    alert(`✅ ${emailLimpo} foi promovido a Administrador!`);
+                } else {
+                    alert("Este e-mail já é administrador.");
+                }
+            }
+        }
+
+        function novaSolicitacao(tipo = null) {
+            document.getElementById("modal-nova").style.display = "flex";
+            document.getElementById("modal-titulo-header").textContent = tipo ? `Nova ${tipo}` : "Nova Solicitação";
+            
+            const campos = document.getElementById("campos-sugestao");
+            campos.style.display = (tipo === "Sugestão") ? "block" : "none";
+        }
+
+        function fecharModal() {
+            document.getElementById("modal-nova").style.display = "none";
+        }
+
+        function enviarSolicitacao() {
+            const titulo = document.getElementById("modal-titulo").value.trim();
+            if (!titulo) return showToast("Digite um título!", "error");
+
+            solicitacoes.unshift({
+                id: Date.now(),
+                email: usuarioLogado.email,
+                nome: usuarioLogado.nome,
+                titulo: titulo,
+                categoria: document.getElementById("modal-titulo-header").textContent.replace("Nova ", ""),
+                status: "recebido",
+                data: "2026-04-02"
+            });
+
+            salvarDados();
+            fecharModal();
+            showToast("Solicitação enviada com sucesso!", "success");
+            montarInterface();
+        }
+
+        function alterarStatus(index) {
+            const status = prompt("Novo status (recebido, analise ou respondido):");
+            if (status) {
+                solicitacoes[index].status = status.toLowerCase();
+                salvarDados();
+                renderizarTabelaAdmin();
+                showToast("Status atualizado com sucesso!", "success");
+            }
+        }
+
+        function showToast(msg, tipo) {
+            const toast = document.getElementById("toast");
+            toast.textContent = msg;
+            toast.style.background = tipo === "success" ? "#00A651" : "#d32f2f";
+            toast.style.opacity = "1";
+            setTimeout(() => toast.style.opacity = "0", 3000);
+        }
+
+        function logout() {
+            if (confirm("Deseja sair da Central de Atendimento?")) location.reload();
+        }
+
+        // Inicialização
+        window.onload = () => {
+            const salvo = localStorage.getItem("usuarioCAIC");
+            if (salvo) {
+                usuarioLogado = JSON.parse(salvo);
+                document.getElementById("main-content").style.display = "block";
+                carregarDados();
+                montarInterface();
+            } else {
+                // Primeiro acesso - pede login
+                setTimeout(() => {
+                    fazerLogin();
+                }, 800);
+            }
+        };
+    </script>
+</body>
+</html>
